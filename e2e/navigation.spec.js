@@ -20,9 +20,9 @@ test('trips page loads', async ({ page }) => {
   await expect(page).toHaveTitle(/Trips/);
 });
 
-test('daily 5k tracker page loads', async ({ page }) => {
+test('daily run tracker page loads', async ({ page }) => {
   await page.goto('/daily-5k-tracker/');
-  await expect(page).toHaveTitle(/Daily 5K Tracker/);
+  await expect(page).toHaveTitle(/Daily Run Tracker/);
 });
 
 test('project stats page loads', async ({ page }) => {

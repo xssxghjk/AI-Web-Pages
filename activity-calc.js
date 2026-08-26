@@ -6,10 +6,9 @@
 var ActivityCalc = (function() {
 
   // Running: ~1 kcal / kg / km (steady-state rule of thumb), distance-based
-  // only. Every logged run is a fixed 5K regardless of how long it took, so
-  // pace/duration must never factor into the estimate — a slower run burns
-  // the same calories as a faster one over the same distance.
-  var RUNNING_KM = 5;
+  // only — pace/duration never factor into the estimate, since a slower run
+  // burns roughly the same calories as a faster one over the same distance.
+  var RUNNING_KM = 5; // fallback distance for legacy entries logged without one
   function runningKcal(weightKg, km) {
     if (!weightKg) return null;
     return Math.round(weightKg * (km || RUNNING_KM));
