@@ -12,7 +12,8 @@
 
   // ── Daily Run task sync ──────────────────────────────────────────────────
   // Runs on every page (even inside iframes) so the "Run today" task in the
-  // To-Do List stays in sync regardless of which page the user visits first.
+  // Journal's daily task list (Morning Planning → Daily Todos) stays in sync
+  // regardless of which page the user visits first.
   function syncDailyRunTask() {
     try {
       if (localStorage.getItem('daily5k_mode') !== 'on') return;
@@ -26,23 +27,20 @@
         ranToday = acts.some(function (a) { return a && a.type === 'run' && a.date === today; });
       } catch (e) {}
 
-      var todos = [];
-      try { todos = JSON.parse(localStorage.getItem('todos_v1') || '[]'); } catch (e) {}
+      var entries = {};
+      try { entries = JSON.parse(localStorage.getItem('journal_entries') || '{}'); } catch (e) {}
+      if (!entries[today]) entries[today] = {};
+      if (!entries[today].morning) entries[today].morning = { focus: '', goalConnections: [], todos: [] };
+      var todos = entries[today].morning.todos || [];
 
-      var idx = todos.findIndex(function (t) { return t && t.dailyRunDate === today; });
+      var idx = todos.findIndex(function (t) { return t && t.dailyRun; });
       if (idx === -1) {
-        todos.unshift({
-          id: 'daily5k_' + today,
-          text: 'Run today',
-          deadline: today,
-          completed: ranToday,
-          createdAt: today,
-          dailyRunDate: today
-        });
-      } else if (ranToday && !todos[idx].completed) {
-        todos[idx].completed = true;
+        todos.unshift({ id: 'daily5k_' + today, text: 'Run today', done: ranToday, dailyRun: true });
+      } else if (ranToday && !todos[idx].done) {
+        todos[idx].done = true;
       }
-      localStorage.setItem('todos_v1', JSON.stringify(todos));
+      entries[today].morning.todos = todos;
+      localStorage.setItem('journal_entries', JSON.stringify(entries));
     } catch (e) {}
   }
   syncDailyRunTask();
