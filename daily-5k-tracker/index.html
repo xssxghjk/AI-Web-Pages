@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Daily 5K Tracker</title>
+<title>Daily Run Tracker</title>
 <script src="../nav.js"></script>
 <script src="../activity-calc.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -146,12 +146,13 @@ body::before {
 .form-sub { font-size: 11px; color: var(--text2); font-style: italic; margin-bottom: 14px; }
 .form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   align-items: end;
   margin-bottom: 10px;
 }
 @media (max-width: 480px) { .form-row { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .form-row .form-group:nth-child(3) { grid-column: 1 / -1; } }
 .form-group { display: flex; flex-direction: column; gap: 4px; }
 .form-label { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
 .form-input {
@@ -166,18 +167,6 @@ body::before {
 }
 .form-input:focus { outline: none; border-color: var(--accent); }
 .form-input::placeholder { color: var(--muted); }
-.fixed-distance {
-  background: var(--ab);
-  border: 1px solid var(--ab2);
-  border-radius: 6px;
-  padding: 7px 12px;
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-  text-align: center;
-}
-@media (max-width: 480px) { .fixed-distance { grid-column: 1 / -1; } }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
 /* Buttons */
@@ -369,7 +358,7 @@ body::before {
 <div class="sticky-top">
   <header class="app-header">
     <div class="header-inner">
-      <div class="app-title">Daily <span>5K</span></div>
+      <div class="app-title">Daily <span>Run</span></div>
       <button class="btn btn-primary" onclick="openForm()">+ Log Run</button>
     </div>
   </header>
@@ -402,18 +391,21 @@ body::before {
     </div>
 
     <div class="form-card" id="log-form" style="display:none">
-      <div class="form-title" id="form-title">Log Today's 5K</div>
-      <div class="form-sub">Every entry is a 5K run — just log the date and how long it took.</div>
+      <div class="form-title" id="form-title">Log Today's Run</div>
+      <div class="form-sub">Log the date, distance, and how long it took.</div>
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Date</label>
           <input type="date" class="form-input" id="f-date">
         </div>
         <div class="form-group">
+          <label class="form-label">Distance (km)</label>
+          <input type="number" class="form-input" id="f-km" placeholder="e.g. 5" min="0.01" max="500" step="0.01">
+        </div>
+        <div class="form-group">
           <label class="form-label">Duration (min)</label>
           <input type="number" class="form-input" id="f-time" placeholder="e.g. 28" min="0" max="600">
         </div>
-        <div class="fixed-distance">5.0 km</div>
       </div>
       <div class="form-group" style="margin-bottom:0">
         <label class="form-label">Notes</label>
@@ -432,8 +424,8 @@ body::before {
 
     <div class="chart-card" style="border-color:var(--ab2)">
       <div class="chart-title">
-        PB Progression
-        <span class="chart-sub">mm:ss · every new record</span>
+        Best Pace Progression
+        <span class="chart-sub">min/km · every new record</span>
       </div>
       <div class="chart-wrap" id="chart-pb"></div>
     </div>
@@ -499,7 +491,7 @@ body::before {
 // ever reads/writes type:'run' entries, but must preserve any 'walk' entries
 // left behind for other pages (profile, calorie-tracker) that still read them.
 const LS_KEY = 'activity_tracker_v1';
-const KM = 5;
+const DEFAULT_KM = 5; // fallback distance for legacy entries logged before distance was editable
 
 function loadAll() {
   try {
@@ -543,17 +535,21 @@ function addDays(iso, n) {
   const dt = new Date(y, m-1, d+n);
   return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
 }
-function kcalFor(a, weight) { return ActivityCalc.runningKcal(weight, a.km || KM); }
+function kcalFor(a, weight) { return ActivityCalc.runningKcal(weight, a.km || DEFAULT_KM); }
 function formatPace(minPerKm) {
   const m = Math.floor(minPerKm);
   return m + ':' + String(Math.round((minPerKm - m) * 60)).padStart(2, '0');
 }
 
-// ── Personal best ──────────────────────────────────────────────────────────
-function personalBest() {
-  const timed = runs().filter(a => a.time > 0);
+// ── Best pace ──────────────────────────────────────────────────────────────
+// With distance no longer fixed, raw finish time can't be compared across
+// runs — a short run always beats a long one. Pace (time per km) is the
+// only metric that's meaningful regardless of how far a given run was.
+function pace(a) { return a.time / (a.km || DEFAULT_KM); }
+function bestPacedRun() {
+  const timed = runs().filter(a => a.time > 0 && (a.km || DEFAULT_KM) > 0);
   if (!timed.length) return null;
-  return timed.reduce((best, a) => a.time < best.time ? a : best, timed[0]);
+  return timed.reduce((best, a) => pace(a) < pace(best) ? a : best, timed[0]);
 }
 
 // ── Streaks ────────────────────────────────────────────────────────────────
@@ -598,15 +594,17 @@ function setPaceUnit(u) {
 function openForm(id) {
   if (currentTab !== 'overview') switchTab('overview');
   editId = id || null;
-  document.getElementById('form-title').textContent = id ? 'Edit Run' : "Log Today's 5K";
+  document.getElementById('form-title').textContent = id ? 'Edit Run' : "Log Today's Run";
   if (id) {
     const a = allActivities.find(a => a.id === id);
     if (!a) return;
     document.getElementById('f-date').value  = a.date;
+    document.getElementById('f-km').value    = a.km || DEFAULT_KM;
     document.getElementById('f-time').value  = a.time || '';
     document.getElementById('f-notes').value = a.notes || '';
   } else {
     document.getElementById('f-date').value  = todayStr();
+    document.getElementById('f-km').value    = DEFAULT_KM;
     document.getElementById('f-time').value  = '';
     document.getElementById('f-notes').value = '';
   }
@@ -619,19 +617,25 @@ function cancelForm() {
 }
 function saveActivity() {
   const time  = parseInt(document.getElementById('f-time').value)   || null;
+  const km    = parseFloat(document.getElementById('f-km').value)   || null;
   const date  = document.getElementById('f-date').value             || todayStr();
   const notes = document.getElementById('f-notes').value.trim()     || null;
-  if (!time) {
-    const inp = document.getElementById('f-time');
-    inp.focus(); inp.style.borderColor = '#c46a6a';
-    setTimeout(() => { inp.style.borderColor = ''; }, 1200);
+  const invalidInputs = [];
+  if (!time) invalidInputs.push(document.getElementById('f-time'));
+  if (!km)   invalidInputs.push(document.getElementById('f-km'));
+  if (invalidInputs.length) {
+    invalidInputs[0].focus();
+    invalidInputs.forEach(inp => {
+      inp.style.borderColor = '#c46a6a';
+      setTimeout(() => { inp.style.borderColor = ''; }, 1200);
+    });
     return;
   }
   if (editId) {
     const idx = allActivities.findIndex(a => a.id === editId);
-    if (idx >= 0) allActivities[idx] = { id: editId, date, type: 'run', km: KM, time, notes };
+    if (idx >= 0) allActivities[idx] = { id: editId, date, type: 'run', km, time, notes };
   } else {
-    allActivities.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2), date, type: 'run', km: KM, time, notes });
+    allActivities.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2), date, type: 'run', km, time, notes });
   }
   saveAll(allActivities);
   cancelForm();
@@ -722,13 +726,13 @@ function renderStatistics() {
   const subset  = runs();
   const sorted  = subset.slice().sort((a,b) => a.date.localeCompare(b.date));
 
-  const totalKm   = subset.reduce((s,a) => s+(a.km||KM), 0);
+  const totalKm   = subset.reduce((s,a) => s+(a.km||DEFAULT_KM), 0);
   const totalMin  = subset.reduce((s,a) => s+(a.time||0), 0);
   const totalKcal = subset.reduce((s,a) => s+(kcalFor(a,weight)||0), 0);
-  const pb        = personalBest();
+  const longestKm = subset.length ? Math.max(...subset.map(a => a.km||DEFAULT_KM)) : null;
 
   const paceData  = sorted.filter(a => a.time>0);
-  const paces     = paceData.map(a => a.time/(a.km||KM));
+  const paces     = paceData.map(a => pace(a));
   const bestPace  = paces.length ? Math.min(...paces) : null;
 
   document.getElementById('stat-summary').innerHTML = `
@@ -745,25 +749,26 @@ function renderStatistics() {
       <div class="summary-lbl">Total Time</div>
     </div>
     <div class="summary-card" style="border-color:var(--ab2); background:var(--ab)">
-      <div class="summary-val" style="color:var(--accent)">${pb ? formatPace(pb.time) : '—'}</div>
-      <div class="summary-lbl">Personal Best</div>
+      <div class="summary-val" style="color:var(--accent)">${bestPace ? formatPace(bestPace)+'/km' : '—'}</div>
+      <div class="summary-lbl">Best Pace</div>
     </div>
     <div class="summary-card">
-      <div class="summary-val">${bestPace ? formatPace(bestPace)+'/km' : '—'}</div>
-      <div class="summary-lbl">Best Pace</div>
+      <div class="summary-val">${longestKm ? (Math.round(longestKm*10)/10)+' km' : '—'}</div>
+      <div class="summary-lbl">Longest Run</div>
     </div>
     <div class="summary-card">
       <div class="summary-val">${totalKcal>0 ? '~'+totalKcal.toLocaleString() : '—'}</div>
       <div class="summary-lbl">Total kcal</div>
     </div>`;
 
-  // Chart 0: PB progression (every new record over time)
+  // Chart 0: best-pace progression (every new pace record over time)
   const accentColor = '#c4864a';
   let runningBest = Infinity;
   const pbRecords = paceData.reduce((acc, a) => {
-    if (a.time < runningBest) {
-      runningBest = a.time;
-      acc.push({ y: a.time, label: fmtDate(a.date), tip: fmtDate(a.date) + ': ' + formatPace(a.time) + ' — new PB' });
+    const p = pace(a);
+    if (p < runningBest) {
+      runningBest = p;
+      acc.push({ y: p, label: fmtDate(a.date), tip: fmtDate(a.date) + ': ' + formatPace(p) + '/km — new best pace' });
     }
     return acc;
   }, []);
@@ -774,7 +779,7 @@ function renderStatistics() {
   document.getElementById('chart1-label').textContent = showSpeed ? 'Speed Over Time' : 'Pace Over Time';
   document.getElementById('chart1-sub').textContent   = showSpeed ? 'km/h · higher is faster' : 'min/km · lower is faster';
   const pacePoints = paceData.map(a => {
-    const km    = a.km || KM;
+    const km    = a.km || DEFAULT_KM;
     const pace  = a.time/km;
     const speed = km/a.time*60;
     const val   = showSpeed ? speed : pace;
@@ -796,7 +801,7 @@ function renderStatistics() {
   const monthMap = {};
   sorted.forEach(a => {
     const k = a.date.slice(0,7);
-    monthMap[k] = (monthMap[k]||0) + (a.km||KM);
+    monthMap[k] = (monthMap[k]||0) + (a.km||DEFAULT_KM);
   });
   const now = new Date();
   const monthBars = Array.from({length:6},(_,i)=>{
@@ -819,20 +824,20 @@ function render() {
 function renderStats() {
   const weight   = getWeight();
   const subset   = runs();
-  const totalKm  = subset.reduce((s,a) => s+(a.km||KM), 0);
+  const totalKm  = subset.reduce((s,a) => s+(a.km||DEFAULT_KM), 0);
   const totalKcal = subset.reduce((s,a)  => s+(kcalFor(a,weight)||0), 0);
   const { current, best } = streakStats();
   const nw = !weight;
-  const pb = personalBest();
+  const pb = bestPacedRun();
   document.getElementById('pb-hero').innerHTML = pb ? `
     <div>
-      <div class="pb-hero-lbl">🏆 Personal Best</div>
-      <div class="pb-hero-sub">${fmtDate(pb.date)}</div>
+      <div class="pb-hero-lbl">🏆 Best Pace</div>
+      <div class="pb-hero-sub">${fmtDate(pb.date)} · ${Math.round((pb.km||DEFAULT_KM)*10)/10} km</div>
     </div>
-    <div class="pb-hero-val">${formatPace(pb.time)}</div>` : `
+    <div class="pb-hero-val">${formatPace(pace(pb))}<span style="font-size:16px">/km</span></div>` : `
     <div>
-      <div class="pb-hero-lbl">🏆 Personal Best</div>
-      <div class="pb-hero-sub">Log a run to set your PB</div>
+      <div class="pb-hero-lbl">🏆 Best Pace</div>
+      <div class="pb-hero-sub">Log a run to set your best pace</div>
     </div>
     <div class="pb-hero-val">—</div>`;
   document.getElementById('stats-row').innerHTML = `
@@ -863,17 +868,18 @@ function renderList() {
   const list = runs().slice().sort((a,b) => b.date.localeCompare(a.date));
   const el = document.getElementById('activity-list');
   if (list.length === 0) {
-    el.innerHTML = '<div class="empty-state">No runs logged yet — tap + Log Run to add today\'s 5K.</div>';
+    el.innerHTML = '<div class="empty-state">No runs logged yet — tap + Log Run to add today\'s run.</div>';
     return;
   }
   el.innerHTML = list.map(a => {
     const kcal = kcalFor(a, weight);
-    const km   = a.km || KM;
+    const km   = a.km || DEFAULT_KM;
+    const kmLabel = (Math.round(km * 10) / 10) + 'K';
     const meta = [km + ' km', a.time?a.time+' min':null].filter(Boolean).join(' · ');
     return `<div class="activity-entry">
       <div class="entry-date">${fmtDate(a.date)}</div>
       <div class="entry-body">
-        <span class="entry-badge">5K</span>
+        <span class="entry-badge">${kmLabel}</span>
         ${meta  ?`<div class="entry-meta">${meta}</div>`:''}
         ${kcal  ?`<div class="entry-kcal">~${kcal.toLocaleString()} kcal</div>`:''}
         ${a.notes?`<div class="entry-notes">${a.notes}</div>`:''}
@@ -899,7 +905,7 @@ function collectOldEntries() {
     const data=JSON.parse(localStorage.getItem('c2hm_v1'));
     if(data?.days) Object.entries(data.days).forEach(([date,s])=>{
       if(s && (s.status==='completed'||s.status==='modified')) {
-        out.push({ id:'c2hm_'+date, date:(s.completedDate||date), type:'run', km:s.km||KM, time:s.time||null, notes:s.notes||null });
+        out.push({ id:'c2hm_'+date, date:(s.completedDate||date), type:'run', km:s.km||DEFAULT_KM, time:s.time||null, notes:s.notes||null });
       }
     });
   } catch(e){}
@@ -950,7 +956,7 @@ function renderHeatmap() {
     if (!a || !a.date) return;
     if (!dayMap[a.date]) dayMap[a.date] = { time: 0, km: 0 };
     dayMap[a.date].time += parseFloat(a.time || 0);
-    dayMap[a.date].km   += parseFloat(a.km || KM);
+    dayMap[a.date].km   += parseFloat(a.km || DEFAULT_KM);
   });
 
   const today = new Date(); today.setHours(0,0,0,0);
