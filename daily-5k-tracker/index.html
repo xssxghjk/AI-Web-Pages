@@ -308,6 +308,33 @@ body::before {
 .app-footer a { color: var(--text2); text-decoration: none; }
 .app-footer a:hover { color: var(--accent); }
 
+/* ── Daily mode toggle ── */
+.daily-mode-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  background: var(--surf);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+.daily-mode-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.daily-mode-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch-slider {
+  position: absolute; cursor: pointer; inset: 0;
+  background: var(--surf2); border: 1px solid var(--border);
+  border-radius: 22px; transition: all 0.18s;
+}
+.switch-slider::before {
+  content: ''; position: absolute;
+  height: 16px; width: 16px; left: 2px; top: 2px;
+  background: var(--text2); border-radius: 50%;
+  transition: all 0.18s;
+}
+.switch input:checked + .switch-slider { background: var(--ab2); border-color: var(--accent); }
+.switch input:checked + .switch-slider::before { transform: translateX(18px); background: var(--accent); }
+
 /* ── Streak calendar ── */
 .hm-card {
   background: var(--surf);
@@ -375,6 +402,16 @@ body::before {
 
   <!-- ── Overview ─────────────────────────────────────────────────────────── -->
   <div class="tab-panel active" id="tab-overview">
+    <div class="daily-mode-card">
+      <div>
+        <div class="daily-mode-title">Running Daily</div>
+        <div class="daily-mode-sub">Adds "Run today" to your To-Do List every day.</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="daily-mode-toggle" onchange="toggleDailyMode()">
+        <span class="switch-slider"></span>
+      </label>
+    </div>
     <div class="pb-hero" id="pb-hero"></div>
     <div class="stats-row" id="stats-row"></div>
 
@@ -640,6 +677,7 @@ function saveActivity() {
   saveAll(allActivities);
   cancelForm();
   render();
+  if (typeof window.syncDailyRunTask === 'function') window.syncDailyRunTask();
 }
 function deleteActivity(id) {
   if (!confirm('Delete this run?')) return;
@@ -647,6 +685,14 @@ function deleteActivity(id) {
   saveAll(allActivities);
   render();
 }
+
+// ── Daily mode toggle ────────────────────────────────────────────────────
+function toggleDailyMode() {
+  const on = document.getElementById('daily-mode-toggle').checked;
+  localStorage.setItem('daily5k_mode', on ? 'on' : 'off');
+  if (typeof window.syncDailyRunTask === 'function') window.syncDailyRunTask();
+}
+document.getElementById('daily-mode-toggle').checked = localStorage.getItem('daily5k_mode') === 'on';
 
 // ── Chart primitives ───────────────────────────────────────────────────────
 function lineChart(points, color) {

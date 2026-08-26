@@ -10,6 +10,44 @@
 (function () {
   'use strict';
 
+  // ── Daily Run task sync ──────────────────────────────────────────────────
+  // Runs on every page (even inside iframes) so the "Run today" task in the
+  // To-Do List stays in sync regardless of which page the user visits first.
+  function syncDailyRunTask() {
+    try {
+      if (localStorage.getItem('daily5k_mode') !== 'on') return;
+      function p2(n) { return n < 10 ? '0' + n : '' + n; }
+      var d = new Date();
+      var today = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+
+      var ranToday = false;
+      try {
+        var acts = JSON.parse(localStorage.getItem('activity_tracker_v1') || '[]');
+        ranToday = acts.some(function (a) { return a && a.type === 'run' && a.date === today; });
+      } catch (e) {}
+
+      var todos = [];
+      try { todos = JSON.parse(localStorage.getItem('todos_v1') || '[]'); } catch (e) {}
+
+      var idx = todos.findIndex(function (t) { return t && t.dailyRunDate === today; });
+      if (idx === -1) {
+        todos.unshift({
+          id: 'daily5k_' + today,
+          text: 'Run today',
+          deadline: today,
+          completed: ranToday,
+          createdAt: today,
+          dailyRunDate: today
+        });
+      } else if (ranToday && !todos[idx].completed) {
+        todos[idx].completed = true;
+      }
+      localStorage.setItem('todos_v1', JSON.stringify(todos));
+    } catch (e) {}
+  }
+  syncDailyRunTask();
+  window.syncDailyRunTask = syncDailyRunTask;
+
   // ── Skip when running inside an iframe ──────────────────────────────────
   if (window.self !== window.top) return;
 
