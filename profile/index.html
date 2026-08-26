@@ -372,10 +372,10 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 2px;
-      text-decoration: none;
       color: var(--text);
       transition: border-color 0.15s, background 0.15s;
       margin-bottom: 0.18rem;
+      cursor: default;
     }
     .today-routine-item:hover { border-color: var(--border2); background: var(--surface2); }
     .today-routine-item.is-done {
@@ -383,6 +383,24 @@
       background: var(--done-bg, rgba(106,154,106,0.07));
     }
     .today-routine-item.is-skipped { opacity: 0.6; }
+    .today-routine-item--todo { cursor: pointer; }
+    .today-ri-cb {
+      width: 13px;
+      height: 13px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .today-ri-cb:disabled { cursor: default; opacity: 0.7; }
+    .today-ri-link {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex: 1;
+      min-width: 0;
+      text-decoration: none;
+      color: inherit;
+    }
     .today-ri-icon {
       font-size: 0.82rem;
       flex-shrink: 0;
@@ -403,7 +421,7 @@
       color: var(--text);
       line-height: 1.25;
     }
-    .today-routine-item.is-done .today-ri-label { color: var(--muted); }
+    .today-routine-item.is-done .today-ri-label { color: var(--muted); text-decoration: line-through; }
     .today-ri-sub {
       font-size: 0.61rem;
       color: var(--muted2);
@@ -486,19 +504,6 @@
     .day-focus-empty a:hover { border-bottom-color: var(--accent); }
 
     /* ── DAY TODOS ── */
-    .day-todos-block {
-      margin-top: 0.9rem;
-      padding-top: 0.85rem;
-      border-top: 1px solid var(--border);
-    }
-    .day-todos-kicker {
-      font-size: 0.52rem;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--muted2);
-      font-style: italic;
-      margin-bottom: 0.55rem;
-    }
     .day-todos-progress {
       display: flex;
       align-items: center;
@@ -525,40 +530,6 @@
       flex-shrink: 0;
       white-space: nowrap;
     }
-    .day-todo-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.28rem;
-    }
-    .day-todo-item {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      font-size: 0.78rem;
-      color: var(--text2);
-      line-height: 1.4;
-    }
-    .day-todo-item.done { color: var(--muted); }
-    .day-todo-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      background: var(--border2);
-      margin-top: 1px;
-    }
-    .day-todo-item.done .day-todo-dot { background: var(--accent); }
-    .day-todo-text { flex: 1; }
-    .day-todo-item.done .day-todo-text { text-decoration: line-through; }
-    .day-todo-cb {
-      width: 13px;
-      height: 13px;
-      accent-color: var(--accent);
-      flex-shrink: 0;
-      cursor: pointer;
-      margin-top: 1px;
-    }
-
     /* ── MAIN CONTENT ── */
     .main {
       max-width: 1100px;
@@ -1515,7 +1486,6 @@
       var morning  = dayEntry.morning || {};
       var focus     = morning.focus || '';
       var intention = morning.intention || '';
-      var todos     = Array.isArray(morning.todos) ? morning.todos : [];
 
       if (focus) {
         var html = '<div class="day-focus-block">' +
@@ -1530,25 +1500,6 @@
             '</div>';
         }
         html += '</div>';
-        if (todos.length) {
-          var doneCount = todos.filter(function(t) { return t.done; }).length;
-          var pct = Math.round(doneCount / todos.length * 100);
-          html += '<div class="day-todos-block">' +
-            '<div class="day-todos-kicker">Today\'s Todos</div>' +
-            '<div class="day-todos-progress">' +
-              '<div class="day-todos-bar-wrap"><div class="day-todos-bar-fill" id="profile-todos-bar-fill" style="width:' + pct + '%"></div></div>' +
-              '<span class="day-todos-count" id="profile-todos-count">' + doneCount + '/' + todos.length + '</span>' +
-            '</div>' +
-            '<div class="day-todo-list">' +
-            todos.map(function(t) {
-              return '<div class="day-todo-item' + (t.done ? ' done' : '') + '" id="profile-todo-' + t.id + '">' +
-                '<input type="checkbox" class="day-todo-cb"' + (t.done ? ' checked' : '') +
-                  ' onchange="profileToggleTodo(\'' + t.id + '\',this.checked)">' +
-                '<span class="day-todo-text">' + esc(t.text) + '</span>' +
-              '</div>';
-            }).join('') +
-            '</div></div>';
-        }
         el.innerHTML = html;
       } else {
         el.innerHTML = '<div class="day-focus-block">' +
@@ -1673,15 +1624,15 @@
         } else if (!s.hasMorning) {
           mSub = 'Set intentions for the day';
         }
-        groups.push({ label: 'Morning', items: [{ icon: '☀', label: 'Morning Journal', sub: mSub, href: '../journal/', status: s.hasMorning ? 'done' : 'pending' }] });
+        groups.push({ label: 'Morning', items: [{ key: 'morning-journal', icon: '☀', label: 'Morning Journal', sub: mSub, href: '../journal/', status: s.hasMorning ? 'done' : 'pending' }] });
       }
 
       var trainingItems = [];
       if (marathonRun) {
-        trainingItems.push({ icon: '🏃', label: 'Daily Run', sub: marathonRun.sub, href: '../daily-5k-tracker/', status: marathonRun.status });
+        trainingItems.push({ key: 'daily-run', icon: '🏃', label: 'Daily Run', sub: marathonRun.sub, href: '../daily-5k-tracker/', status: marathonRun.status });
       }
       if (s.isStrengthDay) {
-        trainingItems.push({ icon: '💪', label: s.scheduledType || 'Strength', sub: '', href: '../workout/', status: s.strengthDone ? 'done' : 'pending' });
+        trainingItems.push({ key: 'strength', icon: '💪', label: s.scheduledType || 'Strength', sub: '', href: '../workout/', status: s.strengthDone ? 'done' : 'pending' });
       }
       if (trainingItems.length) groups.push({ label: 'Training', items: trainingItems });
 
@@ -1691,36 +1642,88 @@
         else if (s.hasMorning && dayEntry.morning && dayEntry.morning.goalConnections && dayEntry.morning.goalConnections.length) {
           eSub = 'Review your progress on ' + dayEntry.morning.goalConnections.length + ' goal' + (dayEntry.morning.goalConnections.length !== 1 ? 's' : '');
         } else { eSub = 'Reflect and log your day'; }
-        groups.push({ label: 'Evening', items: [{ icon: '🌙', label: 'Evening Reflection', sub: eSub, href: '../journal/', status: s.hasEvening ? 'done' : 'pending' }] });
+        groups.push({ label: 'Evening', items: [{ key: 'evening-reflection', icon: '🌙', label: 'Evening Reflection', sub: eSub, href: '../journal/', status: s.hasEvening ? 'done' : 'pending' }] });
       }
 
-      // Render routine
+      // Render unified tasks + todos
       var routineEl = document.getElementById('today-routine');
       if (!routineEl) return;
-      if (!groups.length) {
+      var todoItems = (dayEntry.morning && Array.isArray(dayEntry.morning.todos)) ? dayEntry.morning.todos : [];
+      if (!groups.length && !todoItems.length) {
         routineEl.innerHTML = '';
         if (!todayEvents.length) el.style.display = 'none';
         return;
       }
-      var html = '<div class="today-tasks-kicker">Tasks</div><div class="today-routine-groups">';
+
+      var overrides = routineOverrides()[iso] || {};
+      var totalCount = todoItems.length;
+      var doneCount = todoItems.filter(function(t) { return t.done; }).length;
+      groups.forEach(function(g) {
+        g.items.forEach(function(item) {
+          totalCount++;
+          if (item.status === 'done' || overrides[item.key]) doneCount++;
+        });
+      });
+
+      var pct = totalCount > 0 ? Math.round(doneCount / totalCount * 100) : 0;
+      var html = '<div class="today-tasks-kicker">Today\'s Tasks</div>';
+      if (totalCount > 0) {
+        html += '<div class="day-todos-progress">' +
+          '<div class="day-todos-bar-wrap"><div class="day-todos-bar-fill" id="profile-todos-bar-fill" style="width:' + pct + '%"></div></div>' +
+          '<span class="day-todos-count" id="profile-todos-count">' + doneCount + '/' + totalCount + '</span>' +
+        '</div>';
+      }
+      html += '<div class="today-routine-groups">';
+      if (todoItems.length) {
+        html += '<div class="today-routine-group">';
+        html += '<div class="today-routine-group-label">To-Do</div>';
+        todoItems.forEach(function(t) {
+          html += '<label class="today-routine-item today-routine-item--todo' + (t.done ? ' is-done' : '') + '" id="profile-todo-' + t.id + '">' +
+            '<input type="checkbox" class="today-ri-cb" ' + (t.done ? 'checked' : '') +
+              ' onchange="profileToggleTodo(\'' + t.id + '\',this.checked)">' +
+            '<span class="today-ri-body"><span class="today-ri-label">' + esc(t.text) + '</span></span>' +
+          '</label>';
+        });
+        html += '</div>';
+      }
       groups.forEach(function(g) {
         html += '<div class="today-routine-group">';
         html += '<div class="today-routine-group-label">' + esc(g.label) + '</div>';
         g.items.forEach(function(item) {
-          var cls = 'today-routine-item' + (item.status === 'done' ? ' is-done' : '') + (item.status === 'skipped' ? ' is-skipped' : '');
-          var bdgCls = item.status === 'done' ? 'badge-done' : item.status === 'skipped' ? 'badge-skipped' : 'badge-pending';
-          var bdgTxt = item.status === 'done' ? 'done' : item.status === 'skipped' ? 'skipped' : 'pending';
-          html += '<a class="' + cls + '" href="' + esc(item.href) + '">';
+          var overridden = !!overrides[item.key];
+          var effectiveDone = item.status === 'done' || overridden;
+          var locked = item.status === 'done';
+          var cls = 'today-routine-item' + (effectiveDone ? ' is-done' : '') + (item.status === 'skipped' ? ' is-skipped' : '');
+          var bdgCls = effectiveDone ? 'badge-done' : item.status === 'skipped' ? 'badge-skipped' : 'badge-pending';
+          var bdgTxt = effectiveDone ? 'done' : item.status === 'skipped' ? 'skipped' : 'pending';
+          html += '<div class="' + cls + '">';
+          html += '<input type="checkbox" class="today-ri-cb"' + (effectiveDone ? ' checked' : '') + (locked ? ' disabled' : '') +
+            ' onchange="toggleRoutineOverride(\'' + item.key + '\',this.checked)" title="' + (locked ? 'Completed' : 'Mark done') + '">';
+          html += '<a class="today-ri-link" href="' + esc(item.href) + '">';
           html += '<span class="today-ri-icon">' + item.icon + '</span>';
           html += '<span class="today-ri-body"><span class="today-ri-label">' + esc(item.label) + '</span>';
           if (item.sub) html += '<span class="today-ri-sub">' + esc(item.sub) + '</span>';
-          html += '</span><span class="today-ri-badge ' + bdgCls + '">' + bdgTxt + '</span></a>';
+          html += '</span></a><span class="today-ri-badge ' + bdgCls + '">' + bdgTxt + '</span></div>';
         });
         html += '</div>';
       });
       html += '</div>';
       routineEl.innerHTML = html;
     }
+
+    // ── Manual overrides for routine task checkboxes ──────────────────────────
+    function routineOverrides() {
+      try { return JSON.parse(localStorage.getItem('profile_task_overrides_v1') || '{}'); } catch(e) { return {}; }
+    }
+
+    window.toggleRoutineOverride = function(key, checked) {
+      var iso = todayIso();
+      var o = routineOverrides();
+      if (!o[iso]) o[iso] = {};
+      o[iso][key] = checked;
+      try { localStorage.setItem('profile_task_overrides_v1', JSON.stringify(o)); } catch(e) {}
+      renderTodayView();
+    };
 
     // ── Activity feed ────────────────────────────────────────────────────────
     // ── Canvas helpers ───────────────────────────────────────────────────────
@@ -2335,17 +2338,7 @@
       try { localStorage.setItem('journal_entries', JSON.stringify(entries)); } catch(e) {}
       appData.jEntries = entries;
 
-      var item = document.getElementById('profile-todo-' + id);
-      if (item) {
-        if (checked) item.classList.add('done'); else item.classList.remove('done');
-      }
-
-      var doneCount = todos.filter(function(t) { return t.done; }).length;
-      var pct = todos.length > 0 ? Math.round(doneCount / todos.length * 100) : 0;
-      var barFill = document.getElementById('profile-todos-bar-fill');
-      var countEl = document.getElementById('profile-todos-count');
-      if (barFill) barFill.style.width = pct + '%';
-      if (countEl) countEl.textContent = doneCount + '/' + todos.length;
+      renderTodayView();
     };
 
     // ── Version ──────────────────────────────────────────────────────────────
